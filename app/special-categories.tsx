@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, ImageSourcePropType, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, ImageSourcePropType, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNavigation } from '@/components/BottomNavigation';
-import { LocalizedText as Text } from '@/components/Localized';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/Localized';
 import { colors } from '@/constants/colors';
 import { products } from '@/data/products';
 
@@ -101,7 +101,7 @@ export default function SpecialCategoriesScreen() {
   };
 
   return <SafeAreaView style={styles.safe} edges={['top']}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => router.replace('/menu')}><Ionicons name="arrow-back" size={24} color="#F27A1A" /></TouchableOpacity><View style={styles.search}><Ionicons name="search" size={20} color="#F27A1A" /><TextInput value={query} onChangeText={setQuery} placeholder="Marka, məhsul və ya kateqoriya axtar" placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={19} color={colors.muted} /></TouchableOpacity> : <Ionicons name="scan-outline" size={22} color="#F27A1A" />}</View></View>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => router.back()}><Ionicons name="arrow-back" size={24} color="#F27A1A" /></TouchableOpacity><View style={styles.search}><Ionicons name="search" size={20} color="#F27A1A" /><TextInput value={query} onChangeText={setQuery} placeholder="Marka, məhsul və ya kateqoriya axtar" placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={19} color={colors.muted} /></TouchableOpacity> : <Ionicons name="scan-outline" size={22} color="#F27A1A" />}</View></View>
     <View style={styles.tabsShell}><ScrollView horizontal bounces={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>{topTabs.map((tab) => <TouchableOpacity key={tab.id} style={[styles.tab, tab.id === 'special' && styles.tabActive]} onPress={() => tab.id === 'special' ? undefined : router.replace(`/categories/${tab.id}`)}><Text style={[styles.tabText, tab.id === 'special' && styles.tabTextActive]}>{tab.title}</Text></TouchableOpacity>)}</ScrollView></View>
     <ScrollView style={styles.flex} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={styles.hero}><View style={styles.heroIcon}><Ionicons name="sparkles" size={24} color={colors.white} /></View><View style={styles.heroCopy}><Text style={styles.eyebrow}>SHOPORA SƏNƏ ÖZƏL</Text><Text style={styles.heroTitle}>Sənə özəl seçimlər</Text><Text style={styles.heroText}>Endirim, kupon və maraqlarına uyğun kateqoriyalar bir yerdə</Text></View><View style={styles.heroCount}><Text style={styles.heroCountValue}>{visible.length}</Text><Text style={styles.heroCountText}>seçim</Text></View></View>

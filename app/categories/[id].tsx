@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, ImageSourcePropType, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, ImageSourcePropType, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomNavigation } from '@/components/BottomNavigation';
-import { LocalizedText as Text } from '@/components/Localized';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/Localized';
 import { colors } from '@/constants/colors';
 import { products } from '@/data/products';
+import { useShop } from '@/context/ShopContext';
+import { openProductCamera } from '@/utils/productCamera';
+import { translate } from '@/constants/i18n';
 
 type ProductCategory = 'fashion' | 'home' | 'electronics' | 'sports';
 type CategoryConfig = { title: string; subtitle: string; icon: React.ComponentProps<typeof Ionicons>['name']; color: string; productCategory: ProductCategory; sections: string[] };
@@ -164,20 +167,18 @@ const realImage = (label: string, category: ProductCategory, offset: number, cat
 };
 
 export default function CategoryPage() {
-  const params = useLocalSearchParams<{ id?: string; direction?: string }>();
+  const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : 'home';
   const config = configs[id] ?? configs.home;
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [activeSection, setActiveSection] = useState(0);
   const [query, setQuery] = useState('');
+  const { showToast, language } = useShop();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tabsScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tabLayouts = useRef<Record<string, { x: number; width: number }>>({});
   const tabsOffset = useRef(0);
-  const direction = useRef(params.direction === '-1' ? -1 : 1);
-  const enter = useRef(new Animated.Value(0)).current;
-  const slide = useRef(new Animated.Value(32)).current;
 
   const revealActiveTab = (animated = true) => {
     const layout = tabLayouts.current[id];
@@ -190,26 +191,16 @@ export default function CategoryPage() {
 
   const changeCategory = (nextId: string) => {
     if (nextId === id) return;
-    const currentIndex = tabs.findIndex((item) => item.id === id);
-    const nextIndex = tabs.findIndex((item) => item.id === nextId);
-    direction.current = nextIndex >= currentIndex ? 1 : -1;
-    Animated.parallel([
-      Animated.timing(enter, { toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-      Animated.timing(slide, { toValue: direction.current * -36, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-    ]).start(() => nextId === 'special' ? router.replace('/special-categories') : router.replace({ pathname: '/categories/[id]', params: { id: nextId, direction: String(direction.current) } }));
+    setActiveSection(0);
+    setQuery('');
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    nextId === 'special' ? router.replace('/special-categories') : router.setParams({ id: nextId });
   };
 
   useEffect(() => {
     setActiveSection(0); setQuery(''); scroll.current?.scrollTo({ y: 0, animated: false });
-    direction.current = params.direction === '-1' ? -1 : 1;
-    enter.setValue(0);
-    slide.setValue(direction.current * 36);
-    Animated.parallel([
-      Animated.timing(enter, { toValue: 1, duration: 330, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(slide, { toValue: 0, duration: 330, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
     requestAnimationFrame(() => revealActiveTab(true));
-  }, [enter, id, params.direction, slide]);
+  }, [id]);
 
   const visible = useMemo(() => {
     const section = config.sections[activeSection];
@@ -222,14 +213,14 @@ export default function CategoryPage() {
   const tileWidth = Math.floor((width - sidebarWidth - 32 - (columnCount - 1) * 7) / columnCount);
 
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => router.replace('/menu')}><Ionicons name="arrow-back" size={24} color={colors.primary} /></TouchableOpacity><View style={styles.search}><Ionicons name="search" size={20} color={colors.primary} /><TextInput value={query} onChangeText={setQuery} placeholder={`${config.title} bölməsində axtar`} placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={19} color={colors.muted} /></TouchableOpacity> : <Ionicons name="scan-outline" size={22} color={colors.primary} />}</View></View>
+    <View style={styles.header}><TouchableOpacity style={styles.back} onPress={() => router.back()}><Ionicons name="arrow-back" size={24} color={colors.primary} /></TouchableOpacity><View style={styles.search}><Ionicons name="search" size={20} color={colors.primary} /><TextInput value={query} onChangeText={setQuery} placeholder={translate(language, 'searchInCategory').replace('{category}', config.title)} placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={19} color={colors.muted} /></TouchableOpacity> : <TouchableOpacity accessibilityLabel={translate(language, 'cameraSearch')} onPress={() => openProductCamera(showToast, config.productCategory)}><Ionicons name="camera-outline" size={22} color={colors.primary} /></TouchableOpacity>}</View></View>
     <View style={styles.tabsShell}><ScrollView ref={tabsScroll} horizontal directionalLockEnabled bounces={false} alwaysBounceHorizontal={false} alwaysBounceVertical={false} overScrollMode="never" decelerationRate="normal" showsHorizontalScrollIndicator={false} scrollEventThrottle={16} onScroll={(event) => { tabsOffset.current = event.nativeEvent.contentOffset.x; }} contentContainerStyle={styles.tabs}>{tabs.map((tab) => <TouchableOpacity key={tab.id} activeOpacity={.76} onLayout={(event) => { const { x, width: tabWidth } = event.nativeEvent.layout; tabLayouts.current[tab.id] = { x, width: tabWidth }; if (tab.id === id) requestAnimationFrame(() => revealActiveTab(true)); }} style={[styles.tab, id === tab.id && styles.tabActive]} onPress={() => changeCategory(tab.id)}><Text numberOfLines={1} style={[styles.tabText, id === tab.id && styles.tabTextActive]}>{tab.title}</Text></TouchableOpacity>)}</ScrollView></View>
-    <Animated.View style={[styles.flex, { opacity: enter, transform: [{ translateX: slide }] }]}>
-      <ScrollView ref={scroll} style={styles.flex} showsVerticalScrollIndicator={false} scrollIndicatorInsets={{ bottom: 80 + insets.bottom }} contentContainerStyle={[styles.content, { paddingBottom: 96 + insets.bottom }]}>
+    <View style={styles.flex}>
+      <ScrollView ref={scroll} style={styles.flex} showsVerticalScrollIndicator={false} scrollIndicatorInsets={{ bottom: 104 + insets.bottom }} contentContainerStyle={[styles.content, { paddingBottom: 128 + insets.bottom }]}>
         <View style={[styles.hero, { backgroundColor: `${config.color}12`, borderColor: `${config.color}35` }]}><View style={[styles.heroIcon, { backgroundColor: config.color }]}><Ionicons name={config.icon} size={25} color={colors.white} /></View><View style={styles.heroCopy}><Text style={styles.eyebrow}>SHOPORA KATEQORİYASI</Text><Text style={styles.heroTitle}>{config.title}</Text><Text style={styles.heroText}>{config.subtitle}</Text></View><View style={[styles.count, { backgroundColor: `${config.color}18` }]}><Text style={[styles.countValue, { color: config.color }]}>{visible.length}</Text><Text style={styles.countLabel}>seçim</Text></View></View>
         <View style={[styles.body, { alignItems: 'stretch', position: 'relative' }]}><View pointerEvents="none" style={{ position: 'absolute', left: sidebarWidth - 1, top: 0, bottom: 0, width: 1, backgroundColor: colors.border, zIndex: 5 }} /><View style={[styles.sidebar, { width: sidebarWidth, alignSelf: 'stretch', borderRightWidth: 0 }]}><View style={styles.sidebarHead}><Text style={styles.sidebarKicker}>ALT BÖLMƏLƏR</Text><Text style={styles.sidebarCount}>{config.sections.length} seçim</Text></View>{config.sections.map((section, index) => <SectionButton key={section} title={section} index={index} count={withViewAll(referenceTileCatalog[id]?.[section] ?? tileCatalog[id]?.[section] ?? fallbackFor(section)).length} active={activeSection === index} color={config.color} onPress={() => { setActiveSection(index); scroll.current?.scrollTo({ y: 0, animated: true }); }} />)}</View><View style={styles.productsArea}><View style={[styles.productsHead, { minHeight: 46 }]}><View><Text style={[styles.productsKicker, { color: config.color }]}>SEÇİLMİŞ BÖLMƏ</Text><Text numberOfLines={1} style={styles.productsTitle}>{config.sections[activeSection]}</Text></View><View style={[styles.productsCount, { backgroundColor: `${config.color}12` }]}><Text style={[styles.productsCountText, { color: config.color }]}>{visible.length}</Text></View></View><View style={[styles.grid, { paddingTop: 2 }]}>{visible.map((item, index) => <AnimatedProduct key={`${activeSection}-${item.id}`} item={item} index={index} width={tileWidth} color={config.color} category={config.productCategory} section={config.sections[activeSection]} />)}</View></View></View>
       </ScrollView>
-    </Animated.View>
+    </View>
     <BottomNavigation />
   </SafeAreaView>;
 }

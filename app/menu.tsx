@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomNavigation } from '@/components/BottomNavigation';
-import { LocalizedText as Text } from '@/components/Localized';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/components/Localized';
 import { colors } from '@/constants/colors';
 import { products } from '@/data/products';
+import { useShop } from '@/context/ShopContext';
+import { openProductCamera } from '@/utils/productCamera';
+import { translate } from '@/constants/i18n';
 
 type CatalogId = 'special' | 'women' | 'men' | 'family' | 'home' | 'market' | 'beauty' | 'accessory' | 'electronics' | 'sports' | 'books' | 'auto';
 type ProductCategory = 'fashion' | 'home' | 'electronics' | 'sports';
@@ -81,6 +84,7 @@ const imageFor = (category: ProductCategory, index: number) => {
 
 export default function MenuScreen() {
   const { width } = useWindowDimensions();
+  const { showToast, language } = useShop();
   const [query, setQuery] = useState('');
   const transition = useRef(new Animated.Value(0)).current;
   const normalized = query.trim().toLocaleLowerCase('az');
@@ -98,8 +102,8 @@ export default function MenuScreen() {
 
   return <SafeAreaView style={styles.safe} edges={['top']}>
     <View style={styles.header}>
-      <TouchableOpacity accessibilityLabel="Geri qayıt" style={styles.back} onPress={() => router.back()}><Ionicons name="arrow-back" size={25} color={colors.primary} /></TouchableOpacity>
-      <View style={styles.search}><Ionicons name="search" size={21} color={colors.primary} /><TextInput value={query} onChangeText={setQuery} placeholder="Marka, məhsul və ya kateqoriya axtar" placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={20} color="#A6A2AA" /></TouchableOpacity> : <Ionicons name="scan-outline" size={23} color={colors.primary} />}</View>
+      <TouchableOpacity accessibilityLabel={translate(language, 'back')} style={styles.back} onPress={() => router.back()}><Ionicons name="arrow-back" size={25} color={colors.primary} /></TouchableOpacity>
+      <View style={styles.search}><Ionicons name="search" size={21} color={colors.primary} /><TextInput value={query} onChangeText={setQuery} placeholder={translate(language, 'catalogSearch')} placeholderTextColor="#8F899F" style={styles.searchInput} />{query ? <TouchableOpacity onPress={() => setQuery('')}><Ionicons name="close-circle" size={20} color="#A6A2AA" /></TouchableOpacity> : <TouchableOpacity accessibilityLabel={translate(language, 'cameraSearch')} onPress={() => openProductCamera(showToast)}><Ionicons name="camera-outline" size={23} color={colors.primary} /></TouchableOpacity>}</View>
     </View>
     <Animated.View style={[styles.flex, { opacity: transition, transform: [{ translateX: transition.interpolate({ inputRange: [0, 1], outputRange: [-18, 0] }) }] }]}><CategoryHome items={visibleCategories} selectCategory={selectCategory} cardWidth={(width - 42) / 2} /></Animated.View>
     <BottomNavigation />
@@ -164,7 +168,7 @@ const styles = StyleSheet.create({
   back: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center' },
   search: { flex: 1, height: 51, borderRadius: 26, backgroundColor: '#F6F4FA', borderWidth: 1, borderColor: '#ECE7F6', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, color: '#28262B', fontSize: 13, height: '100%' },
-  homeContent: { paddingHorizontal: 15, paddingTop: 11, paddingBottom: 24 },
+  homeContent: { paddingHorizontal: 15, paddingTop: 11, paddingBottom: 112 },
   specialBanner: { minHeight: 116, borderRadius: 24, backgroundColor: '#FFD7CA', borderWidth: 1, borderColor: '#FFC3B2', paddingHorizontal: 18, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden', shadowColor: '#E86F3A', shadowOpacity: .18, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 5 },
   bannerCopy: { flex: 1, zIndex: 2 }, bannerPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 }, bannerPillText: { color: '#FFFFFF', fontSize: 7, fontWeight: '900', letterSpacing: 1 }, bannerOrbOne: { position: 'absolute', width: 155, height: 155, borderRadius: 78, right: -63, top: -73, backgroundColor: 'rgba(255,137,78,.24)' }, bannerOrbTwo: { position: 'absolute', width: 90, height: 90, borderRadius: 45, left: -38, bottom: -55, backgroundColor: 'rgba(255,255,255,.32)' },
   specialTitle: { color: '#2A2020', fontSize: 17, fontWeight: '900' }, specialText: { color: '#735C58', fontSize: 9, marginTop: 6 }, bannerAction: { alignSelf: 'flex-start', marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 2 }, bannerActionText: { color: '#A93D14', fontSize: 9, fontWeight: '900' },
@@ -185,7 +189,7 @@ const styles = StyleSheet.create({
   tabs: { height: 64, alignItems: 'center', gap: 8, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#E7E1F5', backgroundColor: '#FFFFFF' },
   tab: { height: 37, borderRadius: 19, borderWidth: 1, borderColor: '#DCD4F3', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
   tabActive: { backgroundColor: '#6D4AFF', borderColor: '#6D4AFF', shadowColor: '#6D4AFF', shadowOpacity: .25, shadowRadius: 7, elevation: 3 }, tabText: { color: '#494259', fontSize: 11, fontWeight: '700' }, tabTextActive: { color: '#FFFFFF', fontWeight: '900' },
-  detailScroll: { flex: 1 }, detailContent: { paddingBottom: 25 },
+  detailScroll: { flex: 1 }, detailContent: { paddingBottom: 112 },
   detailHero: { minHeight: 82, marginHorizontal: 10, marginTop: 8, marginBottom: 8, borderRadius: 19, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center' },
   detailHeroIcon: { width: 43, height: 43, borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: '#31236A', shadowOpacity: .18, shadowRadius: 8, elevation: 4 },
   detailHeroCopy: { flex: 1, paddingHorizontal: 11 }, detailEyebrow: { color: '#746F89', fontSize: 6, fontWeight: '900', letterSpacing: 1 }, detailHeroTitle: { color: '#171329', fontSize: 16, fontWeight: '900', marginTop: 4 }, detailHeroText: { color: '#746F89', fontSize: 8, lineHeight: 12, marginTop: 4 },

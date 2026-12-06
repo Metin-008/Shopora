@@ -23,7 +23,8 @@ const starter: Order[] = [
 const statusStyle: Record<Status, { color: string; background: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
   'Ödəniş gözləyir': { color: '#D48A00', background: '#FFF4D9', icon: 'card-outline' }, Hazırlanır: { color: colors.primary, background: '#F0ECFF', icon: 'cube-outline' }, Yoldadır: { color: '#2585E8', background: '#E8F3FF', icon: 'car-outline' }, Tamamlandı: { color: colors.success, background: '#E5FBF7', icon: 'checkmark-circle-outline' }, 'Ləğv edildi': { color: colors.danger, background: '#FFF0F2', icon: 'close-circle-outline' }, Qaytarıldı: { color: '#8A6A00', background: '#FFF4D9', icon: 'return-down-back-outline' },
 };
-const showDate = (value: string) => new Intl.DateTimeFormat('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value));
+import { formatRuntimeDate } from '@/constants/i18n';
+const showDate = (value: string) => formatRuntimeDate(value, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function OrdersView({ initialSection }: { initialSection: string }) {
   const { addToCart, showToast } = useShop();

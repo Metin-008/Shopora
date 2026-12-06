@@ -4,6 +4,7 @@ export type Product = {
   category: string;
   price: number;
   oldPrice?: number;
+  isFlash?: boolean;
   rating: number;
   reviews: number;
   image: string;

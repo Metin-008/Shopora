@@ -22,7 +22,8 @@ const typeStyle: Record<TransactionType, { icon: React.ComponentProps<typeof Ion
   in: { icon: 'arrow-down-outline', color: colors.success, background: '#E5FBF7' }, refund: { icon: 'return-down-back-outline', color: '#2585E8', background: '#E8F3FF' }, bonus: { icon: 'gift-outline', color: '#D48A00', background: '#FFF4D9' }, out: { icon: 'bag-handle-outline', color: colors.primary, background: '#F0ECFF' },
 };
 const money = (value: number) => `₼${value.toFixed(2)}`;
-const showDate = (value: string) => new Intl.DateTimeFormat('az-AZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+import { formatRuntimeDate } from '@/constants/i18n';
+const showDate = (value: string) => formatRuntimeDate(value, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function WalletView() {
   const { showToast } = useShop();

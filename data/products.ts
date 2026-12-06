@@ -10,7 +10,7 @@ export const categories = [
 
 const featuredProducts: Product[] = [
   {
-    id: '1', name: 'Air Max Pulse', category: 'fashion', price: 189.99, oldPrice: 229.99,
+    id: '1', name: 'Air Max Pulse', category: 'fashion', price: 189.99, oldPrice: 229.99, isFlash: true,
     rating: 4.8, reviews: 128, image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900',
     description: 'Gündəlik rahatlıq və müasir görünüş üçün hazırlanmış yüngül, nəfəsalan idman ayaqqabısı.',
     colors: ['#E94135', '#111111', '#ECECEC'],
@@ -145,6 +145,7 @@ const generatedProducts: Product[] = (Object.entries(catalog) as [CatalogCategor
           category,
           price,
           oldPrice: hasDiscount ? Number((price * (1.12 + (sequence % 4) * 0.04)).toFixed(2)) : undefined,
+          isFlash: hasDiscount && sequence % 11 === 0,
           rating: Number((4.1 + (sequence % 9) * 0.1).toFixed(1)),
           reviews: 18 + (sequence * 37) % 2480,
           image: gallery[0],

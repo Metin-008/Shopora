@@ -11,7 +11,13 @@ export function ShoporaSplash({ onFinish }: { onFinish: () => void }) {
   const screenOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    Animated.sequence([
+    let finished = false;
+    const finishOnce = () => {
+      if (finished) return;
+      finished = true;
+      onFinish();
+    };
+    const animation = Animated.sequence([
       Animated.parallel([
         Animated.timing(logoScale, { toValue: 1, duration: 330, useNativeDriver: true }),
         Animated.timing(logoOpacity, { toValue: 1, duration: 230, useNativeDriver: true }),
@@ -21,7 +27,15 @@ export function ShoporaSplash({ onFinish }: { onFinish: () => void }) {
       ]),
       Animated.delay(70),
       Animated.timing(screenOpacity, { toValue: 0, duration: 190, useNativeDriver: true }),
-    ]).start(onFinish);
+    ]);
+    animation.start(({ finished: completed }) => {
+      if (completed) finishOnce();
+    });
+    const fallbackTimer = setTimeout(finishOnce, 1400);
+    return () => {
+      clearTimeout(fallbackTimer);
+      animation.stop();
+    };
   }, [copyOpacity, copyY, logoOpacity, logoScale, onFinish, progress, screenOpacity]);
 
   const progressWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ['8%', '100%'] });

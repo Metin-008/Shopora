@@ -1,6 +1,7 @@
 import { DeviceEventEmitter } from 'react-native';
 
 const EVENT = 'shopora:navigation-scroll';
+const SCROLL_TOP_EVENT = 'shopora:navigation-scroll-top';
 let lastY = 0;
 let compact = false;
 let direction: 1 | -1 | 0 = 0;
@@ -34,4 +35,14 @@ export function subscribeNavigationMotion(listener: (isCompact: boolean) => void
 export function resetNavigationMotion() {
   lastY = 0; compact = false; direction = 0; distance = 0; lastToggle = 0;
   DeviceEventEmitter.emit(EVENT, false);
+}
+
+export function requestNavigationScrollTop(path: string) {
+  DeviceEventEmitter.emit(SCROLL_TOP_EVENT, path);
+}
+
+export function subscribeNavigationScrollTop(path: string, listener: () => void) {
+  return DeviceEventEmitter.addListener(SCROLL_TOP_EVENT, (target: string) => {
+    if (target === path) listener();
+  });
 }

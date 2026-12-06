@@ -20,7 +20,7 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
     <Animated.View style={[styles.animatedCard, { opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}><TouchableOpacity style={styles.card} activeOpacity={0.86} onPress={() => router.push(`/product/${product.id}`)}>
       <View style={styles.imageWrap}>
         <Image source={{ uri: product.image }} fadeDuration={0} resizeMode="cover" style={styles.image} />
-        {product.oldPrice && <View style={styles.sale}><Ionicons name="flash" size={10} color={colors.white} /><Text style={styles.saleText}>ENDİRİM</Text></View>}
+        {product.oldPrice && <View style={[styles.sale, product.isFlash && styles.flashSale]}><Ionicons name={product.isFlash ? 'flash' : 'pricetag'} size={10} color={colors.white} /><Text style={styles.saleText}>{product.isFlash ? 'FLAŞ' : 'ENDİRİM'}</Text></View>}
         <TouchableOpacity style={styles.favorite} activeOpacity={0.65} onPress={(event) => { event.stopPropagation(); toggleWishlist(product.id); }}>
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={20} color={liked ? colors.primary : colors.text} />
         </TouchableOpacity>
@@ -52,6 +52,7 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: '100%' },
   favorite: { position: 'absolute', right: 10, top: 10, width: 38, height: 38, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.94)', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 6, elevation: 2 },
   sale: { position: 'absolute', left: 9, top: 10, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.pink, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  flashSale: { backgroundColor: colors.primary },
   saleText: { color: colors.white, fontWeight: '800', fontSize: 9 },
   content: { padding: 13 },
   name: { color: colors.text, fontSize: 14, fontWeight: '800', marginBottom: 7 },

@@ -23,7 +23,8 @@ const benefits = [
 ] as const;
 
 const nextDate = (plan: Plan) => { const date = new Date(); plan === 'monthly' ? date.setMonth(date.getMonth() + 1) : date.setFullYear(date.getFullYear() + 1); return date.toISOString().slice(0, 10); };
-const showDate = (value: string) => new Intl.DateTimeFormat('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
+import { formatRuntimeDate } from '@/constants/i18n';
+const showDate = (value: string) => formatRuntimeDate(`${value}T12:00:00`, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function MembershipView() {
   const { showToast, addNotification } = useShop();

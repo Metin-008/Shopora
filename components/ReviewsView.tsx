@@ -16,7 +16,8 @@ const STORAGE_KEY = '@shopora/product-reviews-v2';
 const DRAFT_KEY = '@shopora/review-drafts';
 const reviewProducts = products.slice(0, 5);
 const ratingText = ['', 'Çox pis', 'Zəif', 'Normal', 'Yaxşı', 'Əla'];
-const showDate = (value: string) => new Intl.DateTimeFormat('az-AZ', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value));
+import { formatRuntimeDate } from '@/constants/i18n';
+const showDate = (value: string) => formatRuntimeDate(value, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function ReviewsView() {
   const { showToast } = useShop();

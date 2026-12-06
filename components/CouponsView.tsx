@@ -19,7 +19,8 @@ const baseCoupons: Coupon[] = [
   { id: 'plusship', code: 'PLUSSHIP', type: 'Plus', amount: '0₼', title: 'Pulsuz çatdırılma', description: 'Uyğun sifarişdə çatdırılma pulsuzdur', minimum: 20, expiry: '2026-12-31', color: '#00A98F', icon: 'car-outline' },
 ];
 const codeCoupon: Coupon = { id: 'welcome10', code: 'WELCOME10', type: 'Şəxsi', amount: '10%', title: 'Xoş gəldin kuponu', description: 'İlk uyğun alışında 10% endirim', minimum: 25, expiry: '2026-12-31', color: '#D48A00', icon: 'gift-outline' };
-const showDate = (value: string) => new Intl.DateTimeFormat('az-AZ', { day: 'numeric', month: 'long' }).format(new Date(`${value}T12:00:00`));
+import { formatRuntimeDate } from '@/constants/i18n';
+const showDate = (value: string) => formatRuntimeDate(`${value}T12:00:00`, { day: 'numeric', month: 'long' });
 
 export function CouponsView() {
   const { showToast } = useShop();

@@ -9,7 +9,9 @@ import { colors } from '@/constants/colors';
 import { products } from '@/data/products';
 import { useShop } from '@/context/ShopContext';
 import { CartItem, Product } from '@/types/product';
-import { reportNavigationScroll } from '@/utils/navigationMotion';
+import { reportNavigationScroll, subscribeNavigationScrollTop } from '@/utils/navigationMotion';
+import { openProductCamera } from '@/utils/productCamera';
+import { translate } from '@/constants/i18n';
 
 const categoryTabs = [
   { id: 'all', name: 'Sənə özəl', filter: 'all', color: '#6D4AFF' }, { id: 'women', name: 'Qadın', filter: 'fashion', color: '#EC4899' },
@@ -39,6 +41,11 @@ const productImageFallbacks: Record<Product['category'], string> = {
   sports: 'https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=900&h=900&auto=format&fit=crop&q=88',
 };
 
+const cardImageUrl = (uri: string) => uri
+  .replace(/([?&])w=\d+/, '$1w=420')
+  .replace(/([?&])h=\d+/, '$1h=520')
+  .replace(/([?&])q=\d+/, '$1q=74');
+
 const shelfDefinitions = [
   { id: 'personal', eyebrow: 'SƏNİN ÜÇÜN', title: 'Sənə özəl məhsullar', subtitle: 'Seçimlərinə uyğun', icon: 'sparkles', color: colors.primary, background: '#F7F4FF' },
   { id: 'discover', eyebrow: 'KƏŞF ET', title: 'Kəşf etməyə davam et', subtitle: 'Bunlar da xoşuna gələ bilər', icon: 'compass', color: '#8B5CF6', background: '#FBF9FF' },
@@ -61,9 +68,10 @@ export default function HomeScreen() {
   const [category, setCategory] = useState('all');
   const [selectedTab, setSelectedTab] = useState('all');
   const [campaignIndex, setCampaignIndex] = useState(0);
-  const { addToCart, changeQuantity, cart, notifications, wishlist, toggleWishlist } = useShop();
+  const { addToCart, changeQuantity, cart, notifications, wishlist, toggleWishlist, showToast, language } = useShop();
   const bell = useRef(new Animated.Value(0)).current;
   const campaignList = useRef<FlatList<(typeof campaigns)[number]>>(null);
+  const pageList = useRef<FlatList<any>>(null);
   const campaignIndexRef = useRef(0);
   const campaignRawIndexRef = useRef(1);
   const campaignScrollX = useRef(new Animated.Value(0)).current;
@@ -77,6 +85,7 @@ export default function HomeScreen() {
   const campaignWidth = width;
 
   useEffect(() => { campaignScrollX.setValue(campaignWidth); }, [campaignScrollX, campaignWidth]);
+  useEffect(() => { const subscription = subscribeNavigationScrollTop('/', () => pageList.current?.scrollToOffset({ offset: 0, animated: true })); return () => subscription.remove(); }, []);
 
   useEffect(() => {
     Animated.sequence([
@@ -107,6 +116,10 @@ export default function HomeScreen() {
     const offset = (shelfIndex * 7) % Math.max(1, items.length);
     return { ...shelf, products: [...items.slice(offset), ...items.slice(0, offset)].slice(0, 12) };
   }).filter((shelf) => shelf.products.length > 0), [filtered]);
+  useEffect(() => {
+    const giftShelf = shelves.find((shelf) => shelf.id === 'gifts');
+    giftShelf?.products.slice(0, 6).forEach((item) => Image.prefetch(cardImageUrl(item.image)).catch(() => undefined));
+  }, [shelves]);
   const unreadNotifications = notifications.filter((item) => !item.read).length;
 
   const changeCategory = (tabId: string, filter: string) => {
@@ -162,12 +175,12 @@ export default function HomeScreen() {
 
   return <SafeAreaView style={styles.safe} edges={['top']}>
     <View style={styles.topBar}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Bütün bölmələri aç" style={styles.iconButton} onPress={() => router.push('/menu')}><Ionicons name="menu" size={27} color={colors.text} /></TouchableOpacity>
-      <TouchableOpacity style={styles.search} activeOpacity={0.82} onPress={() => router.push('/search')}><Ionicons name="search" size={22} color={colors.primary} /><Text numberOfLines={1} style={styles.searchPlaceholder}>Marka, məhsul və ya kateqoriya axtar</Text><Ionicons name="scan-outline" size={23} color={colors.text} /></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate(language, 'openSections')} style={styles.iconButton} onPress={() => router.push('/menu')}><Ionicons name="menu" size={27} color={colors.text} /></TouchableOpacity>
+      <TouchableOpacity style={styles.search} activeOpacity={0.82} onPress={() => router.push('/search')}><Ionicons name="search" size={22} color={colors.primary} /><Text numberOfLines={1} style={styles.searchPlaceholder}>{translate(language, 'catalogSearch')}</Text><TouchableOpacity accessibilityLabel={translate(language, 'cameraSearch')} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }} onPress={(event) => { event.stopPropagation(); openProductCamera(showToast); }}><Ionicons name="camera-outline" size={22} color={colors.text} /></TouchableOpacity></TouchableOpacity>
       <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/account/messages')}><Ionicons name="mail-outline" size={25} color={colors.text} /></TouchableOpacity>
       <Animated.View style={{ transform: [{ rotate: bell.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-12deg', '0deg', '12deg'] }) }] }}><TouchableOpacity style={styles.iconButton} onPress={() => router.push('/account/notifications')}><Ionicons name="notifications-outline" size={26} color={colors.text} />{unreadNotifications > 0 && <View style={styles.notificationBadge}><Text style={styles.notificationBadgeText}>{unreadNotifications > 9 ? '9+' : unreadNotifications}</Text></View>}</TouchableOpacity></Animated.View>
     </View>
-    <FlatList data={shelves} keyExtractor={(item) => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.list, { paddingBottom: 92 + insets.bottom }]} scrollIndicatorInsets={{ bottom: 76 + insets.bottom }} bounces alwaysBounceVertical overScrollMode="always" onScroll={(event) => { const y = event.nativeEvent.contentOffset.y; handlePagePull(y); reportNavigationScroll(y); }} onScrollEndDrag={(event) => finishPagePull(event.nativeEvent.contentOffset.y)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => <Animated.View style={{ opacity: contentTransition, transform: [{ translateY: contentTransition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}><ProductShelf shelf={item} shelfIndex={index} cart={cart} wishlist={wishlist} onToggleWishlist={toggleWishlist} onAdd={addToCart} onChangeQuantity={changeQuantity} /></Animated.View>}
+    <FlatList ref={pageList} data={shelves} keyExtractor={(item) => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.list, { paddingBottom: 92 + insets.bottom }]} scrollIndicatorInsets={{ bottom: 76 + insets.bottom }} bounces alwaysBounceVertical overScrollMode="always" onScroll={(event) => { const y = event.nativeEvent.contentOffset.y; handlePagePull(y); reportNavigationScroll(y); }} onScrollEndDrag={(event) => finishPagePull(event.nativeEvent.contentOffset.y)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => <Animated.View style={{ opacity: contentTransition, transform: [{ translateY: contentTransition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}><ProductShelf shelf={item} shelfIndex={index} cart={cart} wishlist={wishlist} onToggleWishlist={toggleWishlist} onAdd={addToCart} onChangeQuantity={changeQuantity} /></Animated.View>}
       ListHeaderComponent={<View>
         <Animated.View style={[styles.pullTabs, { height: pullReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 64] }), opacity: pullReveal }]}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>{categoryTabs.map((tab) => <CategoryTab key={tab.id} tab={tab} active={selectedTab === tab.id} onPress={() => changeCategory(tab.id, tab.filter)} />)}</ScrollView></Animated.View>
         <FlatList ref={campaignList} style={styles.campaignList} data={loopedCampaigns} initialScrollIndex={1} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(item, index) => `${item.title}-${index}`} snapToInterval={campaignWidth} decelerationRate="fast" disableIntervalMomentum getItemLayout={(_, index) => ({ length: campaignWidth, offset: campaignWidth * index, index })} onScrollBeginDrag={() => { carouselPausedUntil.current = Date.now() + 7000; }} onScroll={(event) => updateCampaignIndex(event.nativeEvent.contentOffset.x)} onMomentumScrollEnd={(event) => finishCampaignScroll(event.nativeEvent.contentOffset.x)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => { const actualIndex = (index - 1 + campaigns.length) % campaigns.length; return <CampaignSlide item={item} index={actualIndex} width={campaignWidth} active={campaignIndex === actualIndex} onPress={() => router.push({ pathname: '/special-categories', params: { offer: item.offer } })} />; }} />
@@ -205,9 +218,9 @@ const ShelfProductCard = memo(function ShelfProductCard({ product, index, quanti
   const press = useRef(new Animated.Value(1)).current;
   const heart = useRef(new Animated.Value(1)).current;
   const addPulse = useRef(new Animated.Value(1)).current;
-  const [imageUri, setImageUri] = useState(product.image);
+  const [imageUri, setImageUri] = useState(() => cardImageUrl(product.image));
   useEffect(() => { Animated.timing(appear, { toValue: 1, duration: 150, delay: Math.min(index, 3) * 12, useNativeDriver: true }).start(); }, [appear, index]);
-  useEffect(() => { setImageUri(product.image); }, [product.image]);
+  useEffect(() => { setImageUri(cardImageUrl(product.image)); }, [product.image]);
   const discount = product.oldPrice ? Math.round((1 - product.price / product.oldPrice) * 100) : 0;
   const animatePress = (toValue: number) => Animated.spring(press, { toValue, damping: 15, stiffness: 320, mass: .45, useNativeDriver: true }).start();
   const handleFavorite = () => {
@@ -227,13 +240,13 @@ const ShelfProductCard = memo(function ShelfProductCard({ product, index, quanti
     onChangeQuantity(-1);
   };
   return <Animated.View style={[styles.shelfCardOuter, { opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: press }] }]}><TouchableOpacity activeOpacity={.94} style={styles.shelfCard} onPress={() => router.push(`/product/${product.id}`)} onPressIn={() => animatePress(.965)} onPressOut={() => animatePress(1)}>
-    <View style={styles.shelfImageWrap}><Image source={{ uri: imageUri }} style={styles.shelfImage} resizeMode="cover" fadeDuration={70} onError={() => { const fallback = productImageFallbacks[product.category]; if (imageUri !== fallback) setImageUri(fallback); }} />
+    <View style={styles.shelfImageWrap}><Image source={{ uri: imageUri }} style={styles.shelfImage} resizeMode="cover" fadeDuration={40} onError={() => { const fallback = cardImageUrl(productImageFallbacks[product.category]); if (imageUri !== fallback) setImageUri(fallback); }} />
       {discount > 0 && <View style={[styles.discountBadge, { backgroundColor: color }]}><Text style={styles.discountBadgeText}>-{discount}%</Text></View>}
       <TouchableOpacity style={styles.favoriteButton} activeOpacity={1} onPress={(event) => { event.stopPropagation(); handleFavorite(); }}><Animated.View style={{ transform: [{ scale: heart }] }}><Ionicons name={liked ? 'heart' : 'heart-outline'} size={20} color={liked ? colors.pink : colors.text} /></Animated.View>{liked && <View style={styles.heartSpark} />}</TouchableOpacity>
       <View style={[styles.cardRibbon, { backgroundColor: `${color}E8` }]}><Ionicons name="flash" size={11} color={colors.white} /><Text style={styles.cardRibbonText}>{product.oldPrice ? 'SƏRFƏLİ QİYMƏT' : 'SEÇİLƏN MƏHSUL'}</Text></View>
     </View>
     <View style={styles.shelfCardBody}><Text numberOfLines={2} style={styles.shelfProductName}>{product.name}</Text><View style={styles.shelfRating}><Ionicons name="star" size={13} color={colors.warning} /><Text style={styles.shelfRatingText}>{product.rating}</Text><Text style={styles.shelfReview}>({product.reviews})</Text></View>
-      <View style={styles.shelfPriceRow}><View style={styles.priceBlock}><Text style={[styles.shelfPrice, { color }]}>₼{product.price.toFixed(2)}</Text>{product.oldPrice && <Text style={styles.shelfOldPrice}>₼{product.oldPrice.toFixed(2)}</Text>}</View>{quantity > 0 ? <Animated.View style={[styles.quantityControl, { borderColor: `${color}38`, transform: [{ translateY: addPulse.interpolate({ inputRange: [.78, 1], outputRange: [22, 0], extrapolate: 'clamp' }) }, { scale: addPulse }] }]}><TouchableOpacity activeOpacity={.65} style={[styles.quantityButton, { backgroundColor: `${color}12` }]} onPress={(event) => { event.stopPropagation(); handleMinus(); }}><Ionicons name={quantity === 1 ? 'trash-outline' : 'remove'} size={quantity === 1 ? 14 : 17} color={color} /></TouchableOpacity><View style={styles.quantityValue}><Text style={[styles.quantityText, { color }]}>{quantity}</Text></View><TouchableOpacity activeOpacity={.7} style={[styles.quantityButton, styles.quantityPlus, { backgroundColor: color }]} onPress={(event) => { event.stopPropagation(); handleAdd(); }}><Ionicons name="add" size={17} color={colors.white} /></TouchableOpacity></Animated.View> : <Animated.View style={[styles.quickAddSlot, { transform: [{ scale: addPulse }] }]}><TouchableOpacity style={[styles.quickAdd, { backgroundColor: color }]} onPress={(event) => { event.stopPropagation(); handleAdd(); }}><Ionicons name="add" size={20} color={colors.white} /></TouchableOpacity></Animated.View>}</View>
+      <View style={styles.shelfPriceRow}><View style={styles.priceBlock}><Text style={[styles.shelfPrice, { color }]}>₼{product.price.toFixed(2)}</Text>{product.oldPrice && <Text style={styles.shelfOldPrice}>₼{product.oldPrice.toFixed(2)}</Text>}</View>{quantity > 0 ? <Animated.View style={[styles.quantityControl, { borderColor: `${color}38`, transform: [{ translateY: addPulse.interpolate({ inputRange: [.78, 1], outputRange: [22, 0], extrapolate: 'clamp' }) }, { scale: addPulse }] }]}><TouchableOpacity activeOpacity={.65} style={[styles.quantityButton, { backgroundColor: quantity === 1 ? '#FFF0F2' : `${color}12` }]} onPress={(event) => { event.stopPropagation(); handleMinus(); }}><Ionicons name={quantity === 1 ? 'trash-outline' : 'remove'} size={quantity === 1 ? 14 : 17} color={quantity === 1 ? colors.danger : color} /></TouchableOpacity><View style={styles.quantityValue}><Text style={[styles.quantityText, { color }]}>{quantity}</Text></View><TouchableOpacity activeOpacity={.7} style={[styles.quantityButton, styles.quantityPlus, { backgroundColor: color }]} onPress={(event) => { event.stopPropagation(); handleAdd(); }}><Ionicons name="add" size={17} color={colors.white} /></TouchableOpacity></Animated.View> : <Animated.View style={[styles.quickAddSlot, { transform: [{ scale: addPulse }] }]}><TouchableOpacity style={[styles.quickAdd, { backgroundColor: color }]} onPress={(event) => { event.stopPropagation(); handleAdd(); }}><Ionicons name="add" size={20} color={colors.white} /></TouchableOpacity></Animated.View>}</View>
     </View>
   </TouchableOpacity></Animated.View>;
 }, (previous, next) => previous.product.id === next.product.id && previous.product.image === next.product.image && previous.quantity === next.quantity && previous.liked === next.liked && previous.color === next.color);
