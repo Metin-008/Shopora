@@ -11,7 +11,7 @@ export default function RootLayout() {
   const finishSplash = useCallback(() => setShowSplash(false), []);
 
   useEffect(() => {
-    const safetyTimer = setTimeout(finishSplash, 1800);
+    const safetyTimer = setTimeout(finishSplash, 1000);
     return () => clearTimeout(safetyTimer);
   }, [finishSplash]);
 

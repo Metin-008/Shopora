@@ -12,6 +12,7 @@ import { CartItem, Product } from '@/types/product';
 import { reportNavigationScroll, subscribeNavigationScrollTop } from '@/utils/navigationMotion';
 import { openProductCamera } from '@/utils/productCamera';
 import { translate } from '@/constants/i18n';
+import { warmImageCache } from '@/utils/imageCache';
 
 const categoryTabs = [
   { id: 'all', name: 'Sənə özəl', filter: 'all', color: '#6D4AFF' }, { id: 'women', name: 'Qadın', filter: 'fashion', color: '#EC4899' },
@@ -76,9 +77,6 @@ export default function HomeScreen() {
   const campaignRawIndexRef = useRef(1);
   const campaignScrollX = useRef(new Animated.Value(0)).current;
   const carouselPausedUntil = useRef(0);
-  const pullReveal = useRef(new Animated.Value(0)).current;
-  const pullAmount = useRef(0);
-  const pullOpen = useRef(false);
   const contentTransition = useRef(new Animated.Value(1)).current;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -117,18 +115,16 @@ export default function HomeScreen() {
     return { ...shelf, products: [...items.slice(offset), ...items.slice(0, offset)].slice(0, 12) };
   }).filter((shelf) => shelf.products.length > 0), [filtered]);
   useEffect(() => {
-    const giftShelf = shelves.find((shelf) => shelf.id === 'gifts');
-    giftShelf?.products.slice(0, 6).forEach((item) => Image.prefetch(cardImageUrl(item.image)).catch(() => undefined));
+    return warmImageCache(shelves.slice(0, 2).flatMap((shelf) => shelf.products.slice(0, 3).map((item) => cardImageUrl(item.image))));
   }, [shelves]);
   const unreadNotifications = notifications.filter((item) => !item.read).length;
 
   const changeCategory = (tabId: string, filter: string) => {
-    Animated.timing(contentTransition, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
-      setSelectedTab(tabId);
-      setCategory(filter);
-      contentTransition.setValue(0);
-      Animated.spring(contentTransition, { toValue: 1, damping: 18, stiffness: 190, mass: .8, useNativeDriver: true }).start();
-    });
+    contentTransition.stopAnimation();
+    setSelectedTab(tabId);
+    setCategory(filter);
+    contentTransition.setValue(.85);
+    Animated.timing(contentTransition, { toValue: 1, duration: 120, useNativeDriver: true }).start();
   };
 
   const updateCampaignIndex = (offset: number) => {
@@ -156,23 +152,6 @@ export default function HomeScreen() {
     });
   };
 
-  const handlePagePull = (offset: number) => {
-    if (offset < 0 && !pullOpen.current) {
-      const progress = Math.min(1, -offset / 46);
-      pullAmount.current = progress;
-      pullReveal.setValue(progress);
-    } else if (offset > 80 && pullOpen.current) {
-      pullOpen.current = false;
-      Animated.timing(pullReveal, { toValue: 0, duration: 140, useNativeDriver: false }).start();
-    }
-  };
-
-  const finishPagePull = (offset: number) => {
-    if (offset >= 0 || pullOpen.current) return;
-    pullOpen.current = pullAmount.current > 0;
-    Animated.timing(pullReveal, { toValue: pullOpen.current ? 1 : 0, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
-  };
-
   return <SafeAreaView style={styles.safe} edges={['top']}>
     <View style={styles.topBar}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate(language, 'openSections')} style={styles.iconButton} onPress={() => router.push('/menu')}><Ionicons name="menu" size={27} color={colors.text} /></TouchableOpacity>
@@ -180,9 +159,9 @@ export default function HomeScreen() {
       <TouchableOpacity style={styles.iconButton} onPress={() => router.push('/account/messages')}><Ionicons name="mail-outline" size={25} color={colors.text} /></TouchableOpacity>
       <Animated.View style={{ transform: [{ rotate: bell.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-12deg', '0deg', '12deg'] }) }] }}><TouchableOpacity style={styles.iconButton} onPress={() => router.push('/account/notifications')}><Ionicons name="notifications-outline" size={26} color={colors.text} />{unreadNotifications > 0 && <View style={styles.notificationBadge}><Text style={styles.notificationBadgeText}>{unreadNotifications > 9 ? '9+' : unreadNotifications}</Text></View>}</TouchableOpacity></Animated.View>
     </View>
-    <FlatList ref={pageList} data={shelves} keyExtractor={(item) => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.list, { paddingBottom: 92 + insets.bottom }]} scrollIndicatorInsets={{ bottom: 76 + insets.bottom }} bounces alwaysBounceVertical overScrollMode="always" onScroll={(event) => { const y = event.nativeEvent.contentOffset.y; handlePagePull(y); reportNavigationScroll(y); }} onScrollEndDrag={(event) => finishPagePull(event.nativeEvent.contentOffset.y)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => <Animated.View style={{ opacity: contentTransition, transform: [{ translateY: contentTransition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}><ProductShelf shelf={item} shelfIndex={index} cart={cart} wishlist={wishlist} onToggleWishlist={toggleWishlist} onAdd={addToCart} onChangeQuantity={changeQuantity} /></Animated.View>}
+    <FlatList ref={pageList} data={shelves} keyExtractor={(item) => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.list, { paddingBottom: 108 + insets.bottom }]} scrollIndicatorInsets={{ bottom: 92 + insets.bottom }} bounces alwaysBounceVertical overScrollMode="always" onScroll={(event) => reportNavigationScroll(event.nativeEvent.contentOffset.y)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => <Animated.View style={{ opacity: contentTransition, transform: [{ translateY: contentTransition.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}><ProductShelf shelf={item} shelfIndex={index} cart={cart} wishlist={wishlist} onToggleWishlist={toggleWishlist} onAdd={addToCart} onChangeQuantity={changeQuantity} /></Animated.View>}
       ListHeaderComponent={<View>
-        <Animated.View style={[styles.pullTabs, { height: pullReveal.interpolate({ inputRange: [0, 1], outputRange: [0, 64] }), opacity: pullReveal }]}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>{categoryTabs.map((tab) => <CategoryTab key={tab.id} tab={tab} active={selectedTab === tab.id} onPress={() => changeCategory(tab.id, tab.filter)} />)}</ScrollView></Animated.View>
+        <View style={styles.pullTabs}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>{categoryTabs.map((tab) => <CategoryTab key={tab.id} tab={tab} active={selectedTab === tab.id} onPress={() => changeCategory(tab.id, tab.filter)} />)}</ScrollView></View>
         <FlatList ref={campaignList} style={styles.campaignList} data={loopedCampaigns} initialScrollIndex={1} horizontal pagingEnabled showsHorizontalScrollIndicator={false} keyExtractor={(item, index) => `${item.title}-${index}`} snapToInterval={campaignWidth} decelerationRate="fast" disableIntervalMomentum getItemLayout={(_, index) => ({ length: campaignWidth, offset: campaignWidth * index, index })} onScrollBeginDrag={() => { carouselPausedUntil.current = Date.now() + 7000; }} onScroll={(event) => updateCampaignIndex(event.nativeEvent.contentOffset.x)} onMomentumScrollEnd={(event) => finishCampaignScroll(event.nativeEvent.contentOffset.x)} scrollEventThrottle={16} initialNumToRender={3} maxToRenderPerBatch={2} updateCellsBatchingPeriod={24} windowSize={4} removeClippedSubviews={Platform.OS === "android"} renderItem={({ item, index }) => { const actualIndex = (index - 1 + campaigns.length) % campaigns.length; return <CampaignSlide item={item} index={actualIndex} width={campaignWidth} active={campaignIndex === actualIndex} onPress={() => router.push({ pathname: '/special-categories', params: { offer: item.offer } })} />; }} />
         <View style={styles.dots}>{campaigns.map((_, index) => <CarouselDot key={index} index={index} scrollX={campaignScrollX} width={campaignWidth} />)}</View>
       </View>}

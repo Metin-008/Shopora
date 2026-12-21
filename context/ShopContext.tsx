@@ -1,9 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { PropsWithChildren, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Image } from 'react-native';
 import { CartItem, Product } from '@/types/product';
-import { products } from '@/data/products';
 import { setRuntimeLanguage } from '@/constants/i18n';
 import { isValidEmail } from '@/utils/email';
 
@@ -100,39 +98,48 @@ export function ShopProvider({ children }: PropsWithChildren) {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(PROFILE_STORAGE_KEY)
-      .then((saved) => saved && setProfile(JSON.parse(saved) as UserProfile))
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem(SESSION_STORAGE_KEY)
-      .then((session) => setIsAuthenticated(session === 'active'))
-      .finally(() => setAuthReady(true));
-  }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem(CART_STORAGE_KEY)
-      .then((saved) => saved && setCart(JSON.parse(saved) as CartItem[]))
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem(WISHLIST_STORAGE_KEY)
-      .then((saved) => saved && setWishlist(JSON.parse(saved) as string[]))
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    products.slice(0, 16).forEach((product) => Image.prefetch(product.image).catch(() => false));
-  }, []);
-
-  useEffect(() => {
-    Promise.all([AsyncStorage.getItem(LANGUAGE_STORAGE_KEY), AsyncStorage.getItem(NOTIFICATION_STORAGE_KEY)])
-      .then(([savedLanguage, savedNotifications]) => {
-        if (savedLanguage) { setLanguageState(savedLanguage as AppLanguage); setRuntimeLanguage(savedLanguage as AppLanguage); }
-        if (savedNotifications) setNotifications(JSON.parse(savedNotifications) as AppNotification[]);
-      }).catch(() => undefined);
+    let active = true;
+    // One storage read; a damaged entry must not prevent other data loading.
+    AsyncStorage.multiGet([
+      PROFILE_STORAGE_KEY, SESSION_STORAGE_KEY, CART_STORAGE_KEY,
+      WISHLIST_STORAGE_KEY, LANGUAGE_STORAGE_KEY, NOTIFICATION_STORAGE_KEY,
+    ]).then((entries) => {
+      if (!active) return;
+      for (const [key, saved] of entries) {
+        if (saved === null) continue;
+        try {
+          switch (key) {
+            case PROFILE_STORAGE_KEY: {
+              const value = JSON.parse(saved);
+              if (value && typeof value === 'object' && !Array.isArray(value)) setProfile((current) => ({ ...current, ...value }));
+              break;
+            }
+            case SESSION_STORAGE_KEY: setIsAuthenticated(saved === 'active'); break;
+            case CART_STORAGE_KEY: {
+              const value = JSON.parse(saved);
+              if (Array.isArray(value)) setCart(value.filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.price) && Number.isInteger(item.quantity) && item.quantity > 0));
+              break;
+            }
+            case WISHLIST_STORAGE_KEY: {
+              const value = JSON.parse(saved);
+              if (Array.isArray(value)) setWishlist([...new Set(value.filter((id): id is string => typeof id === 'string'))]);
+              break;
+            }
+            case LANGUAGE_STORAGE_KEY:
+              if (saved === 'az' || saved === 'tr' || saved === 'en' || saved === 'ru') {
+                setLanguageState(saved); setRuntimeLanguage(saved);
+              }
+              break;
+            case NOTIFICATION_STORAGE_KEY: {
+              const value = JSON.parse(saved);
+              if (Array.isArray(value)) setNotifications(value.filter((item) => item && typeof item.id === 'string').slice(0, 30));
+              break;
+            }
+          }
+        } catch { /* Keep defaults for an unreadable entry. */ }
+      }
+    }).catch(() => undefined).finally(() => { if (active) setAuthReady(true); });
+    return () => { active = false; };
   }, []);
 
   const updateProfile = (nextProfile: UserProfile) => {

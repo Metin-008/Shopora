@@ -26,10 +26,6 @@ export function BottomNavigation() {
   const [itemWidth, setItemWidth] = useState(0);
   const dragX = useRef(new Animated.Value(0)).current;
   const dragStart = useRef(0);
-  const routeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (routeTimer.current) clearTimeout(routeTimer.current);
-  }, []);
   useEffect(() => {
     setPreviewIndex(activeIndex);
     if (itemWidth) dragX.setValue(activeIndex * itemWidth);
@@ -38,8 +34,6 @@ export function BottomNavigation() {
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 3 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dx) > 3 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
     onPanResponderGrant: () => {
-      if (routeTimer.current) clearTimeout(routeTimer.current);
-      routeTimer.current = null;
       dragX.stopAnimation((value) => { dragStart.current = value; });
     },
     onPanResponderMove: (_, gesture) => {
@@ -67,8 +61,6 @@ export function BottomNavigation() {
       resetNavigationMotion();
       return;
     }
-    if (index === previewIndex || !itemWidth) return;
-    if (routeTimer.current) clearTimeout(routeTimer.current);
     dragX.stopAnimation();
     setPreviewIndex(index);
     Animated.timing(dragX, {
@@ -77,12 +69,7 @@ export function BottomNavigation() {
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start();
-    if (index !== activeIndex) {
-      routeTimer.current = setTimeout(() => {
-        routeTimer.current = null;
-        router.replace(items[index].path);
-      }, 76);
-    }
+    router.replace(items[index].path);
   };
   useEffect(() => {
     resetNavigationMotion();
@@ -90,7 +77,7 @@ export function BottomNavigation() {
     return () => subscription.remove();
   }, [compact, pathname]);
   return (
-    <Animated.View style={[styles.shell, { paddingBottom: Math.max(insets.bottom - 3, 5), paddingHorizontal: compact.interpolate({ inputRange: [0, 1], outputRange: [14, 42] }), transform: [{ translateY: compact.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }) }] }]}><Animated.View {...panResponder.panHandlers} onLayout={(event) => setItemWidth((event.nativeEvent.layout.width - 16) / items.length)} style={[styles.container, { height: compact.interpolate({ inputRange: [0, 1], outputRange: [66, 50] }), borderRadius: compact.interpolate({ inputRange: [0, 1], outputRange: [29, 25] }) }]}>
+    <Animated.View style={[styles.shell, { paddingBottom: Math.max(insets.bottom, 10), paddingHorizontal: compact.interpolate({ inputRange: [0, 1], outputRange: [14, 42] }) }]}><Animated.View {...panResponder.panHandlers} onLayout={(event) => setItemWidth((event.nativeEvent.layout.width - 16) / items.length)} style={[styles.container, { height: compact.interpolate({ inputRange: [0, 1], outputRange: [66, 50] }), borderRadius: compact.interpolate({ inputRange: [0, 1], outputRange: [29, 25] }) }]}>
       <View pointerEvents="none" style={styles.glassHighlight} />
       {itemWidth > 0 && <Animated.View pointerEvents="none" style={[styles.slidingPill, { width: itemWidth, transform: [{ translateX: dragX }] }]} />}
       {items.map((item, index) => {
@@ -132,7 +119,7 @@ function NavItem({ item, label, active, cartCount, wishlistCount, compact, onSel
 }
 
 const styles = StyleSheet.create({
-  shell: { position: 'absolute', zIndex: 50, left: 0, right: 0, bottom: -2, backgroundColor: 'transparent', paddingHorizontal: 14, paddingTop: 0 },
+  shell: { position: 'absolute', zIndex: 50, left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', paddingHorizontal: 14, paddingTop: 4 },
   container: { height: 66, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FCFAFFF0', borderRadius: 29, paddingHorizontal: 8, borderWidth: 1, borderColor: '#FFFFFF', shadowColor: '#352273', shadowOpacity: .2, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 14, overflow: 'visible' },
   glassHighlight: { position: 'absolute', left: 13, right: 13, top: 3, height: 1, borderRadius: 1, backgroundColor: '#FFFFFF' },
   item: { flex: 1, height: 61, alignItems: 'center', justifyContent: 'center', paddingTop: 2 },
